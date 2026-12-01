@@ -5,7 +5,6 @@
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#050505;--dg:#063B23;--ng:#39FF72;--w:#fff;--mut:rgba(255,255,255,.58);--line:rgba(57,255,114,.16);--glass:rgba(255,255,255,.04);--acc:#39FF72;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -84,7 +83,7 @@ set(v){try{v?sessionStorage.setItem("neo.sess",JSON.stringify(v)):sessionStorage
 const DEF={name:"Founder Name",fid:"NEO-FND-001",company:"NEO.LK",logo:"N",url:"",photo:"",infoImg:"default",theme:"neon",expiry:30,oneDaily:true,issued:new Date().toISOString().slice(0,10)};
 let cfg={...DEF,...store.get("neo.cfg",{})},recs=store.get("neo.recs",[]),cred=store.get("neo.cred",null);
 let page=(location.hash||"#dashboard").slice(1),flash=null,filt={q:"",d:""};
-const PAGES=["dashboard","card","attendance","scan","history","settings"];
+const PAGES=["dashboard","card","attendance","history","settings"];
 const THEMES={neon:"#39FF72",emerald:"#2ee6a6",lime:"#b6ff3b"};
 const saveCfg=()=>store.set("neo.cfg",cfg),saveRecs=()=>store.set("neo.recs",recs);
 const dkey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
@@ -113,17 +112,17 @@ const qrHtml=()=>hasQr()?qrSvg(cfg.url):infoSrc()?infoImg():`<div class="qrph">Q
 
 /* shell */
 function setAccent(){document.documentElement.style.setProperty("--acc",THEMES[cfg.theme]||THEMES.neon)}
-function render(){stopCam();setAccent();const el=$("#app");
+function render(){setAccent();const el=$("#app");
 if(!cred){el.innerHTML=authView(true);return}
 const s=sess.get();if(!s||s.exp<Date.now()){sess.set(null);el.innerHTML=authView(false);return}
 if(!PAGES.includes(page))page="dashboard";
 el.innerHTML=`<header><div class="logo">${esc(cfg.logo.slice(0,2))}</div><span class="brand">${esc(cfg.company)}</span>
-<nav>${PAGES.map(p=>`<a href="#${p}" class="${p===page?"on":""}">${{dashboard:"Dashboard",card:"Founder ID",attendance:"Attendance",scan:"Scan QR",history:"History",settings:"Settings"}[p]}</a>`).join("")}</nav>
+<nav>${PAGES.map(p=>`<a href="#${p}" class="${p===page?"on":""}">${{dashboard:"Dashboard",card:"Founder ID",attendance:"Attendance",history:"History",settings:"Settings"}[p]}</a>`).join("")}</nav>
 <button class="btn" id="out">Sign out</button></header>
 <div class="banner"><b>Demo mode.</b> There is no backend yet, so everything is saved in this browser only. Sign-in, records and photos are not shared across devices and can be cleared with browser data. A production version needs a server for authentication, attendance storage and audit logs.</div>
 ${flash?`<div class="msg ${flash.t}" role="status">${esc(flash.m)}</div>`:""}<main id="view"></main>`;
 flash=null;$("#out").onclick=()=>logout("You signed out.");
-({dashboard:vDash,card:vCard,attendance:vAtt,scan:vScan,history:vHist,settings:vSet})[page]();}
+({dashboard:vDash,card:vCard,attendance:vAtt,history:vHist,settings:vSet})[page]();}
 function authView(setup){return`<div class="login panel"><div class="row" style="margin-bottom:14px"><div class="logo">${esc(cfg.logo.slice(0,2))}</div><b class="brand">${esc(cfg.company)}</b></div>
 <h1>${setup?"Create your founder passcode":"Founder sign-in"}</h1><p class="sub">${setup?"This protects the dashboard and attendance in this browser. Use at least 10 characters.":"Sign in to record attendance and open the dashboard."}</p>
 ${flash?`<div class="msg ${flash.t}" role="alert">${esc(flash.m)}</div>`:""}
@@ -224,29 +223,5 @@ $("#sf").onsubmit=e=>{e.preventDefault();const url=$("#s5").value.trim(),err=url
 const ex=Math.min(480,Math.max(5,+$("#s8").value||30));
 cfg={...cfg,name:$("#s1").value.trim()||DEF.name,fid:$("#s2").value.trim()||DEF.fid,company:$("#s3").value.trim()||DEF.company,logo:$("#s4").value.trim()||"N",url,photo,infoImg:info,theme:$("#s7").value,expiry:ex,oneDaily:$("#s9").checked};
 saveCfg();flash={t:"ok",m:url?"Settings saved. QR code generated from your attendance URL.":"Settings saved. QR code stays a placeholder until an attendance URL is added."};render()};}
-/* QR scanner */
-let stream=null,raf=0;
-function stopCam(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-function scanResult(text){const ok=!validUrl(text),isUrl=/^https?:\/\//i.test(text);
-$("#res").innerHTML=`<div class="msg ok" role="status">QR code read successfully.</div><div class="panel" style="word-break:break-word"><div style="color:var(--mut);font-size:13px">Content</div><div style="white-space:pre-wrap">${esc(text)}</div></div>
-${isUrl&&!ok?`<div class="msg err">Not safe to use as the attendance URL: ${esc(validUrl(text))}</div>`:""}
-${ok?`<div class="row" style="margin-top:12px"><button class="btn pri" id="use">Use as attendance URL</button></div><p class="sub" style="font-size:12px;margin-top:8px">The link is shown as text and is not opened automatically. Check it before using it.</p>`:""}
-<p class="sub" style="font-size:12px">Scanning only reads the code. It does not verify anyone's identity.</p>`;
-const u=$("#use");if(u)u.onclick=()=>{cfg.url=text;saveCfg();flash={t:"ok",m:"Attendance URL saved. The card now shows the real QR."};location.hash="#card";render()}}
-function readImg(src,w,h,draw){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});draw(x);
-const d=x.getImageData(0,0,w,h);return jsQR(d.data,w,h,{inversionAttempts:"attemptBoth"})}
-function vScan(){$("#view").innerHTML=`<h1>Scan QR</h1><p class="sub">Scan with your camera or upload a picture of a QR code.</p>
-<div class="panel" style="max-width:560px"><div id="am"></div><video id="vid" playsinline muted style="width:100%;border-radius:14px;display:none;background:#000"></video>
-<div class="row" style="margin-top:12px"><button class="btn pri" id="cam">Start camera</button><button class="btn" id="stop" disabled>Stop</button><label class="btn" style="margin:0;color:var(--w);cursor:pointer">Upload image<input id="fi" type="file" accept="image/*" hidden></label></div><div id="res"></div></div>`;
-if(typeof jsQR!=="function")say("err","The scanner library did not load. Check your internet connection and reload.");
-$("#stop").onclick=()=>{stopCam();$("#vid").style.display="none";$("#stop").disabled=true;$("#cam").disabled=false};
-$("#cam").onclick=async()=>{if(typeof jsQR!=="function")return say("err","Scanner library not loaded.");
-try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});const v=$("#vid");v.srcObject=stream;v.style.display="block";await v.play();$("#cam").disabled=true;$("#stop").disabled=false;$("#am").innerHTML="";
-const tick=()=>{if(!stream)return;if(v.videoWidth){const r=readImg(v,v.videoWidth,v.videoHeight,x=>x.drawImage(v,0,0));if(r&&r.data){stopCam();v.style.display="none";$("#stop").disabled=true;$("#cam").disabled=false;scanResult(r.data);return}}raf=requestAnimationFrame(tick)};tick()}
-catch(e){stopCam();say("err","Camera is not available or permission was denied. You can upload an image instead.")}};
-$("#fi").onchange=e=>{const f=e.target.files[0];if(!f)return;if(typeof jsQR!=="function")return say("err","Scanner library not loaded.");const im=new Image(),u=URL.createObjectURL(f);
-im.onload=()=>{const sc=Math.min(1,1200/Math.max(im.width,im.height)),w=Math.round(im.width*sc),h=Math.round(im.height*sc);const r=readImg(im,w,h,x=>x.drawImage(im,0,0,w,h));URL.revokeObjectURL(u);
-if(r&&r.data){$("#am").innerHTML="";scanResult(r.data)}else{$("#res").innerHTML="";say("err","No QR code found in that image. Try a clearer, closer picture.")}};
-im.onerror=()=>say("err","That file could not be read as an image.");im.src=u}}
 render();
 </script></body></html>
